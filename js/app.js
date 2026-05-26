@@ -46,6 +46,7 @@ let pendingFile = null; // Phase 5: Attached Word file
 // --- INITIALIZATION ---
 function init() {
     renderCourseList();
+    renderDashboard();
     setupEventListeners();
     checkPendingReports(); // Phase 7: Show missing reports alert
 }
@@ -127,6 +128,79 @@ function showToast(message, isError = false) {
 }
 
 // --- RENDER FUNCTIONS ---
+function renderDashboard() {
+    const courses = window.db.getCourses();
+    const allStudents = [];
+    const allReports = [];
+    
+    courses.forEach(c => {
+        const students = window.db.getStudentsByCourse(c.id);
+        allStudents.push(...students);
+    });
+    
+    allStudents.forEach(s => {
+        const reports = window.db.getReportsByStudent(s.id);
+        allReports.push(...reports);
+    });
+
+    // Update Stats
+    document.getElementById('stat-total-students').innerText = allStudents.length;
+    document.getElementById('stat-total-courses').innerText = courses.length;
+    document.getElementById('stat-total-reports').innerText = allReports.length;
+    
+    const pendingCount = allStudents.filter(s => window.db.getReportsByStudent(s.id).length < REQUIRED_REPORTS).length;
+    document.getElementById('stat-pending-reports').innerText = pendingCount;
+
+    // Toggle Empty State
+    const dashboardEmpty = document.getElementById('dashboard-empty');
+    if (courses.length === 0) {
+        dashboardEmpty.style.display = 'block';
+        document.getElementById('dashboard-recent').style.display = 'none';
+        document.querySelector('.stats-grid').style.display = 'none';
+    } else {
+        dashboardEmpty.style.display = 'none';
+        document.getElementById('dashboard-recent').style.display = 'block';
+        document.querySelector('.stats-grid').style.display = 'grid';
+        renderRecentActivity(allStudents);
+    }
+}
+
+function renderRecentActivity(allStudents) {
+    const tbody = document.getElementById('recent-activity-tbody');
+    tbody.innerHTML = '';
+    
+    // Sort all reports across all students by date
+    const allReportsWithNames = [];
+    allStudents.forEach(s => {
+        const reports = window.db.getReportsByStudent(s.id);
+        reports.forEach(r => {
+            allReportsWithNames.push({ ...r, studentName: `${s.firstName} ${s.lastName}`, courseId: s.courseId, studentId: s.id });
+        });
+    });
+    
+    allReportsWithNames.sort((a, b) => new Date(b.date) - new Date(a.date));
+    const recent = allReportsWithNames.slice(0, 5); // Just top 5
+
+    if (recent.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 2.5rem; color: var(--text-light);">No hay actividad reciente.</td></tr>';
+        return;
+    }
+
+    recent.forEach(r => {
+        const course = window.db.getCourse(r.courseId);
+        const tr = document.createElement('tr');
+        tr.style.cursor = 'pointer';
+        tr.onclick = () => openStudentProfile(r.studentId);
+        tr.innerHTML = `
+            <td><strong>${r.studentName}</strong></td>
+            <td>${course ? course.name : '-'}</td>
+            <td><small>${new Date(r.date).toLocaleDateString()}</small></td>
+            <td><span class="badge badge-default">Actualizado</span></td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
 function renderCourseList() {
     const courses = window.db.getCourses();
     ui.courseListNav.innerHTML = '';
@@ -136,7 +210,7 @@ function renderCourseList() {
         li.className = 'course-item';
         if (course.id === currentCourseId) li.classList.add('active');
         
-        li.innerHTML = `<i class="ph ph-folder"></i> ${course.name}`;
+        li.innerHTML = `<i class="ph ph-briefcase"></i> ${course.name}`;
         li.onclick = () => openCourseView(course.id);
         
         ui.courseListNav.appendChild(li);
@@ -154,20 +228,32 @@ function renderStudentList() {
     ui.studentsTbody.innerHTML = '';
     
     if (students.length === 0) {
-        ui.studentsTbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding: 2rem; color: #64748b;">No hay alumnos registrados en este curso aún.</td></tr>`;
+        ui.studentsTbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding: 4rem; color: var(--text-light);">No hay alumnos registrados en este curso aún.</td></tr>`;
     } else {
         students.forEach(student => {
             const lastReport = window.db.getReportsByStudent(student.id)[0];
             const lastReportDate = lastReport ? new Date(lastReport.date).toLocaleDateString() : 'Sin informes aún';
+            
+            // NEE Badge logic
+            let neeBadgeHtml = '';
+            if (student.neeType) {
+                const isPerma = ['DI-Leve','DI-Moderada','DI-Grave','TEA','TB','Sordera','Ceguera','TMF','Sordoceguera','Multiple'].includes(student.neeType);
+                neeBadgeHtml = `<span class="badge ${isPerma ? 'badge-neep' : 'badge-neet'}" style="margin-left:8px; font-size:0.65rem;">${student.neeType}</span>`;
+            }
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td><strong>${student.firstName}</strong></td>
-                <td>${student.lastName}</td>
-                <td><span style="color:#64748b; font-size:0.85rem">${lastReportDate}</span></td>
                 <td>
-                    <button class="btn-secondary" onclick="openStudentProfile(${student.id})" style="padding: 0.3rem 0.6rem; font-size:0.8rem">
-                        Ver Perfil / Informes
+                    <div style="display:flex; align-items:center; gap:0.75rem;">
+                        <div style="width:32px; height:32px; background:var(--primary-light); color:white; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:0.8rem; font-weight:700;">${student.firstName[0]}${student.lastName[0]}</div>
+                        <strong>${student.firstName}</strong> ${neeBadgeHtml}
+                    </div>
+                </td>
+                <td>${student.lastName}</td>
+                <td><span style="color:var(--text-light); font-size:0.85rem">${lastReportDate}</span></td>
+                <td>
+                    <button class="btn-secondary" onclick="openStudentProfile(${student.id})" style="padding: 0.4rem 0.8rem; font-size:0.8rem">
+                        <i class="ph ph-user-focus"></i> Detalles
                     </button>
                 </td>
             `;
@@ -188,7 +274,9 @@ function openCourseView(courseId) {
     // Update UI
     ui.viewDashboard.classList.remove('active');
     ui.viewCourse.classList.add('active');
+    ui.viewStudent.classList.remove('active');
     
+    document.getElementById('page-title').innerText = `Curso: ${course.name}`;
     ui.currentCourseName.innerText = `${course.name} (${course.year})`;
     
     renderCourseList(); // Update active state on sidebar
@@ -201,8 +289,11 @@ function openStudentProfile(studentId) {
     if (!student) return;
 
     // Switch views
+    ui.viewDashboard.classList.remove('active');
     ui.viewCourse.classList.remove('active');
     ui.viewStudent.classList.add('active');
+    
+    document.getElementById('page-title').innerText = `Perfil de Alumno`;
 
     // Populate data
     document.getElementById('student-profile-name').innerText = `${student.firstName} ${student.lastName}`;
@@ -235,8 +326,8 @@ function openStudentProfile(studentId) {
     if (student.neeType) {
         const isPerma = permanentes.includes(student.neeType);
         neeBadge.style.display = 'block';
-        neeBadge.innerHTML = `<span style="display:inline-block; padding:0.25rem 0.7rem; border-radius:20px; font-size:0.78rem; font-weight:600; background:${isPerma ? '#fef2f2' : '#fffbeb'}; color:${isPerma ? '#b91c1c' : '#92400e'}; border:1px solid ${isPerma ? '#fecaca' : '#fde68a'};">
-            ${isPerma ? '🔴 NEEP' : '🟡 NEET'} · ${student.neeType}
+        neeBadge.innerHTML = `<span class="badge ${isPerma ? 'badge-neep' : 'badge-neet'}" style="padding: 0.4rem 1rem; font-size: 0.85rem;">
+            <i class="ph ph-certificate"></i> ${isPerma ? 'NEEP · ' : 'NEET · '}${student.neeType}
         </span>`;
         neeLabel.innerText = '';
     } else {
@@ -261,30 +352,33 @@ function renderReportsList() {
             const date = dateObj.toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
             
             const div = document.createElement('div');
-            div.style.cssText = "background:white; padding:1.5rem; border-radius:8px; margin-bottom:1rem; border-left:4px solid var(--primary); box-shadow:0 1px 3px rgba(0,0,0,0.1);";
+            div.className = 'report-card';
+            div.style.borderLeft = '4px solid var(--primary)';
             
             // Build file attachment section
             let attachmentHtml = '';
             if (report.fileName && report.fileData) {
                 attachmentHtml = `
-                    <div style="margin-top:0.8rem; padding:0.6rem 0.8rem; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; display:flex; align-items:center; gap:0.6rem;">
-                        <i class="ph ph-file-doc" style="color:#2563eb; font-size:1.3rem; flex-shrink:0;"></i>
-                        <span style="font-size:0.85rem; color:#1e40af; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${report.fileName}</span>
-                        <a href="${report.fileData}" download="${report.fileName}" class="btn-secondary" style="padding:0.25rem 0.7rem; font-size:0.8rem; text-decoration:none; white-space:nowrap;">
-                            <i class="ph ph-download-simple"></i> Descargar
+                    <div style="margin-top:1.25rem; padding:0.75rem 1rem; background: #f8fafc; border:1px solid var(--border); border-radius:10px; display:flex; align-items:center; gap:0.75rem;">
+                        <i class="ph ph-file-doc" style="color:var(--primary); font-size:1.5rem; flex-shrink:0;"></i>
+                        <span style="font-size:0.9rem; color:var(--text-medium); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${report.fileName}</span>
+                        <a href="${report.fileData}" download="${report.fileName}" class="btn-secondary" style="padding:0.4rem 1rem; font-size:0.8rem; text-decoration:none; white-space:nowrap;">
+                            <i class="ph ph-download-simple"></i>
                         </a>
                     </div>
                 `;
             }
 
             div.innerHTML = `
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-                    <small style="color:var(--text-light);"><i class="ph ph-calendar-blank"></i> ${date}</small>
-                    <button onclick="deleteReport(${report.id})" style="background:none; border:none; cursor:pointer; color:#ef4444; font-size:0.85rem; display:flex; align-items:center; gap:0.3rem; padding:0.2rem 0.4rem; border-radius:4px; transition:background 0.15s;" onmouseenter="this.style.background='#fef2f2'" onmouseleave="this.style.background='none'">
-                        <i class="ph ph-trash"></i> Eliminar
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                    <small style="color:var(--text-light); display:flex; align-items:center; gap:0.4rem;">
+                        <i class="ph ph-calendar-blank"></i> ${date}
+                    </small>
+                    <button onclick="deleteReport(${report.id})" class="btn-text" style="color:var(--danger); padding:0; font-size:0.85rem;">
+                        <i class="ph ph-trash"></i>
                     </button>
                 </div>
-                ${report.content ? `<p style="white-space: pre-wrap; margin:0; line-height:1.5;">${report.content}</p>` : ''}
+                ${report.content ? `<p style="white-space: pre-wrap; margin:0; line-height:1.6; color:var(--text-medium);">${report.content}</p>` : ''}
                 ${attachmentHtml}
             `;
             ui.reportsTimeline.appendChild(div);

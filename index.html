@@ -16,7 +16,7 @@
         <div class="login-card">
             <div class="login-logo">
                 <img src="favicon.png" alt="Profe Mely" style="width:90px; height:90px; border-radius:50%; object-fit:cover; border:3px solid var(--primary); margin-bottom:0.5rem; box-shadow:0 4px 12px rgba(0,0,0,0.15);">
-                <h1>Profe Mely 🩷</h1>
+                <h1>Profe Mely 🩵</h1>
                 <p>Portal de Gestión Escolar</p>
             </div>
             <form id="form-login" autocomplete="off">
@@ -130,11 +130,74 @@
 
             <!-- Vistas Dinámicas -->
             <div id="view-dashboard" class="view-section active">
-                <div class="empty-state">
+                <header class="view-header" style="margin-bottom: 2rem;">
+                    <h1>Resumen General</h1>
+                    <p style="color: var(--text-light);">Estado actual de tus cursos y alumnos.</p>
+                </header>
+                
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: #fdf2f8; color: var(--primary);">
+                            <i class="ph ph-users-four"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h4>Total Alumnos</h4>
+                            <p id="stat-total-students">0</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: #eff6ff; color: #3b82f6;">
+                            <i class="ph ph-folder-notched"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h4>Cursos Activos</h4>
+                            <p id="stat-total-courses">0</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: #f0fdf4; color: #16a34a;">
+                            <i class="ph ph-file-text"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h4>Informes Emitidos</h4>
+                            <p id="stat-total-reports">0</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: #fffbeb; color: #f59e0b;">
+                            <i class="ph ph-bell-ringing"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h4>Pendientes</h4>
+                            <p id="stat-pending-reports">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="dashboard-empty" class="empty-state" style="display:none;">
                     <i class="ph ph-chalkboard-teacher empty-icon"></i>
                     <h2>Empieza organizando tu año escolar</h2>
                     <p>Crea tu primer curso para empezar a ingresar estudiantes y escribir sus informes de progreso.</p>
                     <button class="btn-primary" onclick="document.getElementById('btn-new-course').click()">Crear Curso</button>
+                </div>
+                
+                <div id="dashboard-recent" style="margin-top: 1rem;">
+                    <h3 style="margin-bottom: 1.25rem;">Actividad Reciente</h3>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Alumno</th>
+                                    <th>Curso</th>
+                                    <th>Último Informe</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recent-activity-tbody">
+                                <!-- Actividad dinámica -->
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 

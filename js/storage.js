@@ -37,7 +37,8 @@ class Storage {
     addCourse(name, year) {
         const db = this.getDB();
         const id = Date.now(); // Simple unique ID generator
-        const newCourse = { id, name, year };
+        const now = new Date().toISOString();
+        const newCourse = { id, name, year, createdAt: now, updatedAt: now };
         db.courses.push(newCourse);
         this.saveDB(db);
         return newCourse;
@@ -52,10 +53,15 @@ class Storage {
         return this.getDB().students.filter(s => s.courseId === courseId);
     }
 
-    addStudent(courseId, firstName, lastName, gender, birthdate, parentPhone, parentEmail) {
+    addStudent(courseId, firstName, lastName, gender, birthdate, parentPhone, parentEmail, neeType, neeObs) {
         const db = this.getDB();
         const id = Date.now();
-        const newStudent = { id, courseId, firstName, lastName, gender, birthdate, parentPhone, parentEmail };
+        const now = new Date().toISOString();
+        const newStudent = { 
+            id, courseId, firstName, lastName, gender, birthdate, 
+            parentPhone, parentEmail, neeType, neeObs,
+            createdAt: now, updatedAt: now 
+        };
         db.students.push(newStudent);
         this.saveDB(db);
         return newStudent;
@@ -65,7 +71,7 @@ class Storage {
         const db = this.getDB();
         const idx = db.students.findIndex(s => s.id === studentId);
         if (idx !== -1) {
-            db.students[idx] = { ...db.students[idx], ...updatedData };
+            db.students[idx] = { ...db.students[idx], ...updatedData, updatedAt: new Date().toISOString() };
             this.saveDB(db);
             return db.students[idx];
         }
@@ -86,8 +92,8 @@ class Storage {
     addReport(studentId, content, fileName, fileData) {
         const db = this.getDB();
         const id = Date.now();
-        const date = new Date().toISOString();
-        const newReport = { id, studentId, date, content };
+        const now = new Date().toISOString();
+        const newReport = { id, studentId, date: now, content, createdAt: now, updatedAt: now };
         if (fileName && fileData) {
             newReport.fileName = fileName;
             newReport.fileData = fileData; // Base64 encoded
